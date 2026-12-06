@@ -2095,7 +2095,7 @@ compare_watchlist_history(atlas_watchlist_history)
 
 
 
-!pip -q install streamlit
+
 print("ATLAS WEB FRAMEWORK INSTALLED.")
 
 
