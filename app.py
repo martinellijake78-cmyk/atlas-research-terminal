@@ -2307,39 +2307,4 @@ import requests
 
 r = requests.get("http://127.0.0.1:8501")
 
-print("CONTENT TYPE:", r.headers.get("content-type"))
-print("FIRST 1000 CHARACTERS:")
-print(r.text[:1000])
 
-!streamlit run app.py --server.port 8501 --server.headless true
-
-!npx localtunnel --port 8501
-
-import subprocess
-import time
-
-server = subprocess.Popen(
-    ["streamlit", "run", "app.py",
-     "--server.port", "8501",
-     "--server.headless", "true"],
-    stdout=subprocess.DEVNULL,
-    stderr=subprocess.DEVNULL
-)
-
-time.sleep(5)
-
-tunnel = subprocess.Popen(
-    ["npx", "localtunnel", "--port", "8501"]
-)
-
-print("ATLAS SERVER AND TUNNEL STARTED.")
-
-!pgrep -af "streamlit|localtunnel"
-
-!ps -ef | grep localtunnel
-
-!curl -I --max-time 10 http://127.0.0.1:8501
-
-!ps -ef | grep -E "localtunnel|lt --port"
-
-!curl -s https://loca.lt
