@@ -2148,7 +2148,6 @@ st.caption("ATLAS · OBSERVE. ANALYZE. UNDERSTAND.")
 
 
 
-!npx localtunnel --port 8501
 
 
 
@@ -2234,7 +2233,7 @@ st.caption("ATLAS · OBSERVE. ANALYZE. UNDERSTAND.")
 
 !streamlit run app.py &>/content/streamlit.log &
 
-!npx localtunnel --port 8501
+
 
 print("ATLAS SERVER LOG:")
 !cat /content/streamlit.log
@@ -2246,7 +2245,7 @@ print("\nSERVER PROCESS:")
 
 !pgrep -af streamlit
 
-!npx localtunnel --port 8501
+
 
 
 with open("app.py", "r") as file:
@@ -2273,7 +2272,7 @@ response = requests.get("http://127.0.0.1:8501", timeout=10)
 print("STATUS CODE:", response.status_code)
 print("ATLAS PAGE FOUND:", "ATLAS" in response.text)
 
-!npx localtunnel --port 8501
+
 
 print("SERVER LOG:")
 !tail -40 /content/streamlit.log
@@ -2301,7 +2300,7 @@ try:
 except Exception as error:
     print("CONNECTION ERROR:", error)
 
-!npx localtunnel --port 8501
+
 
 import requests
 
