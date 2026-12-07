@@ -1599,11 +1599,10 @@ if not dashboard_df.empty:
         ascending=False
     )
 
-    display(
-        overview.style
-        .format({"risk_score": "{:.0f}/100"})
-        .set_caption("ATLAS - Token Research Overview")
-    )
+  st.dataframe(
+    overview.style.format({"risk_score": "{:.0f}/100"}),
+    use_container_width=True
+)
 
 else:
     print("No research data available.")
