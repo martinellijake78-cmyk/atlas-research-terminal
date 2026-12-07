@@ -1330,7 +1330,7 @@ def show_history():
         return
 
     history_df = pd.DataFrame(atlas_history)
-    display(history_df)
+    st.dataframe(history_df, use_container_width=True)
 
 print("=" * 45)
 print("ATLAS v1.4 - HISTORICAL MEMORY")
