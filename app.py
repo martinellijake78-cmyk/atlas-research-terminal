@@ -2152,7 +2152,7 @@ st.caption("ATLAS · OBSERVE. ANALYZE. UNDERSTAND.")
 
 
 
-%%writefile app.py
+ app.py
 import streamlit as st
 
 st.set_page_config(
