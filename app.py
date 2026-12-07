@@ -2147,7 +2147,7 @@ st.caption("ATLAS · OBSERVE. ANALYZE. UNDERSTAND.")
 
 
 
-!streamlit run app.py &>/content/streamlit.log &
+
 !npx localtunnel --port 8501
 
 
