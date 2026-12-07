@@ -2235,11 +2235,5 @@ st.caption("ATLAS · OBSERVE. ANALYZE. UNDERSTAND.")
 
 
 
-print("ATLAS SERVER LOG:")
-!cat /content/streamlit.log
 
-print("\nSERVER PROCESS:")
-!pgrep -af streamlit
-
-!streamlit run app.py --server.port 8501 --server.headless true > /content/streamlit.log 2>&1 &
 
