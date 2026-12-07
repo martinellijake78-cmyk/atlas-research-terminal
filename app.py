@@ -2229,9 +2229,7 @@ st.divider()
 st.caption("ATLAS · OBSERVE. ANALYZE. UNDERSTAND.")
 
 
-!pkill -f streamlit
 
-!streamlit run app.py &>/content/streamlit.log &
 
 
 
