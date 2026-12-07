@@ -1590,6 +1590,7 @@ else:
 
 if not dashboard_df.empty:
 
+   if not dashboard_df.empty:
     overview = dashboard_df[
         ["name", "symbol", "risk_score", "status", "confidence"]
     ].copy()
@@ -1599,16 +1600,12 @@ if not dashboard_df.empty:
         ascending=False
     )
 
-
-
-
-  st.dataframe(
-    overview.style.format({"risk_score": "{:.0f}/100"}),
-    use_container_width=True
-)
-
+    st.dataframe(
+        overview.style.format({"risk_score": "{:.0f}/100"}),
+        use_container_width=True
+    )
 else:
-    print("No research data available.")
+    st.info("No research data available.")
 
 
 
