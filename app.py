@@ -1599,6 +1599,9 @@ if not dashboard_df.empty:
         ascending=False
     )
 
+
+
+
   st.dataframe(
     overview.style.format({"risk_score": "{:.0f}/100"}),
     use_container_width=True
