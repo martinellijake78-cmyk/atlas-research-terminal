@@ -281,11 +281,14 @@ if page == "Overview":
         rows.append({
             "Name": token["name"],
             "Symbol": token["symbol"],
-            price_format(token.get("price"))
-            "Liquidity": money(token.get("liquidity")),
-            "24H Volume": money(token.get("volume")),
-            "Market Cap": money(token.get("market_cap"))
-        })
+            rows.append({
+    "Name": token["name"],
+    "Symbol": token["symbol"],
+    "Price": price_format(token.get("price")),
+    "Liquidity": money(token.get("liquidity")),
+    "24H Volume": money(token.get("volume")),
+    "Market Cap": money(token.get("market_cap"))
+})
 
     st.dataframe(
         pd.DataFrame(rows),
