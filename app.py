@@ -327,13 +327,11 @@ elif page == "Watchlist":
                 col1, col2 = st.columns(2)
 
                 with col1:
-                    st.metric(
-                        "PRICE",
-                        price_format(token.get("price"))
-                    )
+                 st.write("**PRICE**")
+                 st.code(price_format(token.get("price")))
 
-                    st.metric(
-                        "LIQUIDITY",
+                 st.metric(
+                     "LIQUIDITY",
                         money(token.get("liquidity"))
                     )
 
