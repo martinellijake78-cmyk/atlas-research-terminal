@@ -1,7 +1,8 @@
+
 import streamlit as st
 import pandas as pd
 import requests
-from datetime import datetime, timezone
+from datetime import datetime
 
 # ==========================================
 # ATLAS v2.1 | LIVE MARKET MONITOR
@@ -27,106 +28,68 @@ ATLAS_ADDRESSES = [
 ]
 
 # ==========================================
-# DESIGN
+# STARLIGHT DESIGN
 # ==========================================
 
 st.markdown("""
 <style>
 .stApp {
-    background: linear-gradient(135deg, #070B18, #101A30, #080D1B);
+    background:
+        radial-gradient(circle at 15% 20%,
+        rgba(55, 75, 130, 0.20), transparent 30%),
+        radial-gradient(circle at 85% 80%,
+        rgba(75, 55, 130, 0.16), transparent 30%),
+        linear-gradient(135deg, #080D1B, #111A30, #090D1A);
     color: #E8EAF6;
 }
-[data-testid="stSidebar"] {
-    background: #0B1223;
-    border-right: 1px solid #263451;
-}
+
 h1, h2, h3, p, label {
-    color: #E6EAF7 !important;
+    color: #E8EAF6;
 }
-.atlas-subtitle {
-    color: #91A1BF;
-    letter-spacing: 3px;
-    font-size: 11px;
-}
-.atlas-card {
-    background: linear-gradient(145deg, #17233B, #101A2D);
-    border: 1px solid #293957;
+
+[data-testid="stMetric"] {
+    background: rgba(25, 36, 65, 0.65);
+    border: 1px solid rgba(130, 150, 210, 0.20);
+    padding: 18px;
     border-radius: 12px;
-    padding: 20px;
-    min-height: 105px;
 }
-.atlas-label {
-    color: #91A1BF;
-    font-size: 11px;
-    letter-spacing: 2px;
+
+[data-testid="stMetricValue"] {
+    color: #DCE5FF;
 }
-.atlas-value {
-    color: #F0EDFF;
-    font-size: 25px;
-    font-weight: 600;
-    margin-top: 10px;
+
+[data-testid="stSidebar"] {
+    background: #0B1224;
+    border-right: 1px solid rgba(130, 150, 210, 0.18);
 }
+
+.stButton button {
+    background: #26385E;
+    color: white;
+    border: 1px solid #536B9B;
+    border-radius: 8px;
+}
+
+.stButton button:hover {
+    background: #354B78;
+    color: white;
+    border-color: #829BD0;
+}
+
 hr {
-    border-color: #263451;
+    border-color: rgba(150, 165, 210, 0.20);
 }
 </style>
 """, unsafe_allow_html=True)
 
 # ==========================================
-# DATA ENGINE
+# FORMATTING
 # ==========================================
-
-def get_market_data(address):
-
-    url = (
-        "https://api.dexscreener.com/"
-        f"token-pairs/v1/solana/{address}"
-    )
-
-    try:
-        response = requests.get(url, timeout=20)
-        response.raise_for_status()
-
-        pairs = response.json()
-
-        if not isinstance(pairs, list) or not pairs:
-            return {
-                "address": address,
-                "error": "No trading pairs returned"
-            }
-
-        pair = max(
-            pairs,
-            key=lambda p: (
-                (p.get("liquidity") or {}).get("usd") or 0
-            )
-        )
-
-        token = pair.get("baseToken") or {}
-        liquidity = pair.get("liquidity") or {}
-        volume = pair.get("volume") or {}
-
-        return {
-            "name": token.get("name") or "Unknown",
-            "symbol": token.get("symbol") or "Unknown",
-            "address": address,
-            "price": pair.get("priceUsd"),
-            "liquidity": liquidity.get("usd"),
-            "volume": volume.get("h24"),
-            "market_cap": pair.get("marketCap"),
-            "pairs": len(pairs),
-            "error": None
-        }
-
-    except Exception as error:
-        return {
-            "address": address,
-            "error": str(error)
-        }
 
 def money(value):
     if value is None:
         return "UNKNOWN"
+
     try:
         return f"${float(value):,.2f}"
     except (ValueError, TypeError):
@@ -136,71 +99,117 @@ def money(value):
 def price_format(value):
     if value is None:
         return "UNKNOWN"
+
     try:
-        return f"${float(value):.12g}"
+        number = float(value)
+        return "$" + f"{number:.12f}".rstrip("0").rstrip(".")
     except (ValueError, TypeError):
         return "UNKNOWN"
 
 
-
 # ==========================================
-# SIDEBAR
+# MARKET DATA CONNECTION
 # ==========================================
 
-with st.sidebar:
+def get_market_data(address):
 
-    st.markdown("# 🌌 ATLAS")
-    st.caption("INTELLIGENCE & RESEARCH TERMINAL")
-    st.divider()
+    url = f"https://api.dexscreener.com/token-pairs/v1/solana/{address}"
 
-    page = st.radio(
-        "NAVIGATION",
-        [
-            "Overview",
-            "Watchlist",
-            "Risk Analysis",
-            "System Status"
+    try:
+        response = requests.get(url, timeout=15)
+        response.raise_for_status()
+
+        pairs = response.json()
+
+        if not isinstance(pairs, list) or len(pairs) == 0:
+            return {
+                "address": address,
+                "error": "No trading pairs found"
+            }
+
+        # Prefer pairs where the requested token is the base token.
+        matching_pairs = [
+            pair for pair in pairs
+            if pair.get("baseToken", {}).get("address", "").lower()
+            == address.lower()
         ]
-    )
 
-    st.divider()
+        available_pairs = matching_pairs if matching_pairs else pairs
 
-    st.markdown("**DATA SOURCE**")
-    st.caption("DEX Screener API")
+        # Select the pair with the greatest reported liquidity.
+        best_pair = max(
+            available_pairs,
+            key=lambda pair: (
+                (pair.get("liquidity") or {}).get("usd") or 0
+            )
+        )
 
-    st.markdown("**NETWORK**")
-    st.caption("Solana")
+        base_token = best_pair.get("baseToken") or {}
 
-    st.markdown("**MODE**")
-    st.caption("READ-ONLY RESEARCH")
+        liquidity_data = best_pair.get("liquidity") or {}
+        volume_data = best_pair.get("volume") or {}
+
+        return {
+            "name": base_token.get("name") or "Unknown",
+            "symbol": base_token.get("symbol") or "Unknown",
+            "address": address,
+            "price": best_pair.get("priceUsd"),
+            "liquidity": liquidity_data.get("usd"),
+            "volume": volume_data.get("h24"),
+            "market_cap": best_pair.get("marketCap"),
+            "pair_count": len(pairs),
+            "error": None
+        }
+
+    except requests.exceptions.RequestException as error:
+        return {
+            "address": address,
+            "error": f"Connection error: {error}"
+        }
+
+    except (ValueError, TypeError, KeyError) as error:
+        return {
+            "address": address,
+            "error": f"Data error: {error}"
+        }
 
 
 # ==========================================
-# HEADER
+# SIDEBAR NAVIGATION
 # ==========================================
 
-st.markdown(
-    '<p class="atlas-subtitle">'
-    'INTELLIGENCE • RESEARCH • MONITORING'
-    '</p>',
-    unsafe_allow_html=True
+st.sidebar.markdown("# 🌌 ATLAS")
+st.sidebar.caption("RESEARCH TERMINAL")
+st.sidebar.divider()
+
+page = st.sidebar.radio(
+    "NAVIGATION",
+    [
+        "Overview",
+        "Watchlist",
+        "Risk Analysis",
+        "System Status"
+    ]
 )
 
-st.title("ATLAS")
-st.caption("Digital Asset Research Terminal")
-st.divider()
+st.sidebar.divider()
 
+st.sidebar.caption("DATA PROVIDER")
+st.sidebar.write("DexScreener API")
+st.sidebar.caption("READ-ONLY MARKET DATA")
+
+refresh = st.sidebar.button(
+    "↻ Refresh Market Data",
+    use_container_width=True
+)
 
 # ==========================================
-# LIVE DATA
+# LOAD MARKET DATA
 # ==========================================
 
-if "market_data" not in st.session_state:
-    st.session_state.market_data = None
+if "market_data" not in st.session_state or refresh:
 
-if st.button("↻ REFRESH MARKET DATA"):
-
-    with st.spinner("Retrieving live market observations..."):
+    with st.spinner("Retrieving market data..."):
 
         results = []
 
@@ -208,23 +217,9 @@ if st.button("↻ REFRESH MARKET DATA"):
             results.append(get_market_data(address))
 
         st.session_state.market_data = results
-        st.session_state.last_updated = datetime.now(
-            timezone.utc
-        ).strftime("%Y-%m-%d %H:%M:%S UTC")
-
-if st.session_state.market_data is None:
-
-    with st.spinner("Loading initial market observations..."):
-
-        results = []
-
-        for address in ATLAS_ADDRESSES:
-            results.append(get_market_data(address))
-
-        st.session_state.market_data = results
-        st.session_state.last_updated = datetime.now(
-            timezone.utc
-        ).strftime("%Y-%m-%d %H:%M:%S UTC")
+        st.session_state.last_updated = datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
 
 market_data = st.session_state.market_data
 
@@ -233,8 +228,19 @@ successful = [
     if not token.get("error")
 ]
 
-failed = len(market_data) - len(successful)
+failed = [
+    token for token in market_data
+    if token.get("error")
+]
 
+# ==========================================
+# PAGE HEADER
+# ==========================================
+
+st.title("🌌 ATLAS")
+st.caption("ADVANCED TOKEN LOOKUP & ANALYSIS SYSTEM")
+
+st.divider()
 
 # ==========================================
 # OVERVIEW
@@ -242,93 +248,57 @@ failed = len(market_data) - len(successful)
 
 if page == "Overview":
 
-    st.subheader("Terminal Overview")
+    st.subheader("Market Overview")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        st.markdown(f"""
-        <div class="atlas-card">
-            <div class="atlas-label">WATCHLIST</div>
-            <div class="atlas-value">{len(ATLAS_ADDRESSES)}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.metric(
+            "WATCHLIST TOKENS",
+            len(ATLAS_ADDRESSES)
+        )
 
     with col2:
-        st.markdown(f"""
-        <div class="atlas-card">
-            <div class="atlas-label">DATA RESPONSES</div>
-            <div class="atlas-value">{len(successful)}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.metric(
+            "SUCCESSFUL REQUESTS",
+            len(successful)
+        )
 
     with col3:
-        st.markdown(f"""
-        <div class="atlas-card">
-            <div class="atlas-label">FAILED REQUESTS</div>
-            <div class="atlas-value">{failed}</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.metric(
+            "FAILED REQUESTS",
+            len(failed)
+        )
 
     st.divider()
 
-    st.subheader("Live Market Watchlist")
-
-rows = []
-
-for token in successful:
-    rows.append({
-        "Name": token["name"],
-        "Symbol": token["symbol"],
-        "Price": price_format(token.get("price")),
-        "Liquidity": money(token.get("liquidity")),
-        "24H Volume": money(token.get("volume")),
-        "Market Cap": money(token.get("market_cap"))
-    })
-
-st.dataframe(
-    pd.DataFrame(rows),
-    use_container_width=True,
-    hide_index=True
-)
-
-st.caption(
-    "Last retrieved: "
-    + st.session_state.last_updated
-)
+    st.subheader("Token Market Data")
 
     rows = []
 
     for token in successful:
-
         rows.append({
             "Name": token["name"],
             "Symbol": token["symbol"],
-            rows.append({
-    "Name": token["name"],
-    "Symbol": token["symbol"],
-    "Price": price_format(token.get("price")),
-    "Liquidity": money(token.get("liquidity")),
-    "24H Volume": money(token.get("volume")),
-    "Market Cap": money(token.get("market_cap"))
-})
+            "Price": price_format(token.get("price")),
+            "Liquidity": money(token.get("liquidity")),
+            "24H Volume": money(token.get("volume")),
+            "Market Cap": money(token.get("market_cap"))
+        })
 
-    st.dataframe(
-        pd.DataFrame(rows),
-        use_container_width=True,
-        hide_index=True
-    )
+    if rows:
+        st.dataframe(
+            pd.DataFrame(rows),
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.warning("No market data is currently available.")
 
     st.caption(
         "Last retrieved: "
         + st.session_state.last_updated
     )
-
-    st.info(
-        "Market observations are provided by DEX Screener. "
-        "Missing data is displayed as UNKNOWN, not zero."
-    )
-
 
 # ==========================================
 # WATCHLIST
@@ -338,54 +308,53 @@ elif page == "Watchlist":
 
     st.subheader("Token Watchlist")
 
+    st.caption(
+        "Market observations retrieved from DexScreener."
+    )
+
     for token in market_data:
 
         if token.get("error"):
-            with st.expander("Unavailable market data"):
-                st.write("Address:", token["address"])
-                st.warning(token["error"])
-            continue
+            with st.expander("Unavailable token"):
+                st.error(token["error"])
+                st.code(token["address"])
 
-        with st.expander(
-            f"{token['name']} ({token['symbol']})",
-            expanded=True
-        ):
+        else:
+            with st.expander(
+                f"{token['name']} ({token['symbol']})"
+            ):
 
-            c1, c2, c3 = st.columns(3)
+                col1, col2 = st.columns(2)
 
-            c1.metric(
-                "PRICE USD",
-                money(token.get("price"))
-            )
+                with col1:
+                    st.metric(
+                        "PRICE",
+                        price_format(token.get("price"))
+                    )
 
-            c2.metric(
-                "LIQUIDITY",
-                money(token.get("liquidity"))
-            )
+                    st.metric(
+                        "LIQUIDITY",
+                        money(token.get("liquidity"))
+                    )
 
-            c3.metric(
-                "24H VOLUME",
-                money(token.get("volume"))
-            )
+                with col2:
+                    st.metric(
+                        "24H VOLUME",
+                        money(token.get("volume"))
+                    )
 
-            st.write(
-                "Market Cap:",
-                money(token.get("market_cap"))
-            )
+                    st.metric(
+                        "MARKET CAP",
+                        money(token.get("market_cap"))
+                    )
 
-            st.write(
-                "Trading Pairs:",
-                token.get("pairs", "UNKNOWN")
-            )
+                st.write(
+                    "Trading pairs:",
+                    token.get("pair_count", "UNKNOWN")
+                )
 
-            st.caption(
-                "Token address: " + token["address"]
-            )
-
-    st.caption(
-        "Last retrieved: " + st.session_state.last_updated
-    )
-
+                st.caption("TOKEN ADDRESS")
+                st.code(token["address"])
 
 # ==========================================
 # RISK ANALYSIS
@@ -393,51 +362,58 @@ elif page == "Watchlist":
 
 elif page == "Risk Analysis":
 
-    st.subheader("Research & Risk Analysis")
+    st.subheader("Experimental Risk Research")
 
     st.warning(
-        "Risk indicators are experimental research signals. "
-        "They are not validated predictions or guarantees of token safety."
+        "These are preliminary data-quality indicators, "
+        "not validated risk ratings or predictions. "
+        "A missing warning does not mean a token is safe."
     )
 
-    risk_rows = []
-
     for token in successful:
+
+        warnings = []
 
         liquidity = token.get("liquidity")
         volume = token.get("volume")
 
-        signals = []
-
         if liquidity is None:
-            signals.append("Missing liquidity data")
+            warnings.append("Liquidity data unavailable")
 
         elif liquidity < 2000:
-            signals.append("Very low reported liquidity")
+            warnings.append("Very low reported liquidity")
 
         elif liquidity < 10000:
-            signals.append("Low reported liquidity")
+            warnings.append("Low reported liquidity")
 
         if volume is None:
-            signals.append("Missing volume data")
+            warnings.append("24H volume data unavailable")
 
-        if not signals:
-            signals.append("No configured warning")
+        with st.expander(
+            f"{token['name']} ({token['symbol']})"
+        ):
 
-        risk_rows.append({
-            "Name": token["name"],
-            "Symbol": token["symbol"],
-            "Liquidity": money(liquidity),
-            "24H Volume": money(volume),
-            "Research Signals": "; ".join(signals)
-        })
+            if warnings:
+                for warning in warnings:
+                    st.warning(warning)
+            else:
+                st.info(
+                    "No configured data-quality warnings. "
+                    "This is not a safety assessment."
+                )
 
-    st.dataframe(
-        pd.DataFrame(risk_rows),
-        use_container_width=True,
-        hide_index=True
-    )
+            st.write(
+                "Reported liquidity:",
+                money(liquidity)
+            )
 
+            st.write(
+                "Reported 24H volume:",
+                money(volume)
+            )
+
+    if not successful:
+        st.info("No successful token data to analyze.")
 
 # ==========================================
 # SYSTEM STATUS
@@ -445,28 +421,46 @@ elif page == "Risk Analysis":
 
 elif page == "System Status":
 
-    st.subheader("System Diagnostics")
+    st.subheader("System Status")
 
-    st.markdown("🟢 Interface: Online")
-    st.markdown("🟢 Market data engine: Responding")
-    st.markdown(
-        "🟢 Successful responses: " + str(len(successful))
-    )
-    st.markdown(
-        "🟡 Failed responses: " + str(failed)
-    )
-    st.markdown("🟢 Network: Solana")
-    st.markdown("🟢 Data provider: DEX Screener")
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric(
+            "API RESPONSES",
+            len(successful)
+        )
+
+    with col2:
+        st.metric(
+            "FAILED REQUESTS",
+            len(failed)
+        )
 
     st.divider()
 
-    st.write(
-        "Last retrieval:",
-        st.session_state.last_updated
+    if successful:
+        st.success("Market data connection responding.")
+    else:
+        st.error("No successful market data responses.")
+
+    st.write("Interface: Online")
+    st.write("Data provider: DexScreener")
+    st.write("Connection type: Read-only")
+    st.write("Watchlist size:", len(ATLAS_ADDRESSES))
+
+    st.caption(
+        "Last retrieval: "
+        + st.session_state.last_updated
     )
 
-    st.caption("ATLAS v2.1 · READ-ONLY RESEARCH PROTOTYPE")
+    if failed:
+        st.subheader("Connection Issues")
 
+        for token in failed:
+            st.error(
+                token["address"] + " — " + token["error"]
+            )
 
 # ==========================================
 # FOOTER
@@ -475,6 +469,6 @@ elif page == "System Status":
 st.divider()
 
 st.caption(
-    "ATLAS · OBSERVE. ANALYZE. UNDERSTAND."
+    "ATLAS v2.1 | Experimental Research Terminal | "
+    "Read-only data | Not financial advice"
 )
-
